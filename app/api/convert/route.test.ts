@@ -80,6 +80,18 @@ describe("POST /api/convert", () => {
     expect(await res.json()).toEqual({ ok: false, error: "fetch" });
   });
 
+  test("실패 사유를 서버 로그에 남기되 주소의 경로와 쿼리는 남기지 않는다", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    fetchPage.mockRejectedValue(new FetchPageError("status 403"));
+    await call({ url: "https://secret.example/path?token=abc" });
+    const logged = warn.mock.calls.flat().join(" ");
+    expect(logged).toContain("secret.example");
+    expect(logged).toContain("status 403");
+    expect(logged).not.toContain("token=abc");
+    expect(logged).not.toContain("/path");
+    warn.mockRestore();
+  });
+
   test("예상 밖의 예외도 fetch 오류로 답하고 내부 메시지를 흘리지 않는다", async () => {
     fetchPage.mockRejectedValue(new Error("secret internal detail"));
     const res = await call({ url: "https://a.example/" });

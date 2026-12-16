@@ -76,6 +76,9 @@ describe("fetchPage: 로컬 서버 상대", () => {
       if (path === "/ok") {
         res.setHeader("content-type", "text/html; charset=utf-8");
         res.end("<html><body><p>안녕하세요</p></body></html>");
+      } else if (path === "/echo-headers") {
+        res.setHeader("content-type", "text/html");
+        res.end(JSON.stringify({ ua: req.headers["user-agent"], lang: req.headers["accept-language"] }));
       } else if (path === "/gzip") {
         res.setHeader("content-type", "text/html");
         res.setHeader("content-encoding", "gzip");
@@ -132,6 +135,13 @@ describe("fetchPage: 로컬 서버 상대", () => {
     const page = await fetchPage(`${base}/ok`, { isBlocked });
     expect(page.html).toContain("안녕하세요");
     expect(page.finalUrl).toBe(`${base}/ok`);
+  });
+
+  test("봇 차단을 줄이려고 일반 브라우저 형태의 User-Agent와 Accept-Language를 보낸다", async () => {
+    const page = await fetchPage(`${base}/echo-headers`, { isBlocked });
+    const sent = JSON.parse(page.html);
+    expect(sent.ua).toMatch(/^Mozilla\/5\.0 \(.+\) AppleWebKit\/.+ Chrome\/.+ Safari\//);
+    expect(sent.lang).toMatch(/^ko/);
   });
 
   test("gzip 응답을 풀어 준다", async () => {
