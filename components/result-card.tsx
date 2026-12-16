@@ -1,7 +1,7 @@
 "use client";
 
 import { CopyIcon, CheckIcon, DownloadIcon, GlobeIcon, UserIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { MarkdownView } from "@/components/markdown-view";
@@ -10,7 +10,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildExportText, exportFileName } from "@/lib/export";
 import type { ConvertedDoc } from "@/lib/types";
 
-export function ResultCard({ doc }: { doc: ConvertedDoc }) {
+type ResultCardProps = {
+  doc: ConvertedDoc;
+  /** 복사·다운로드 앞에 놓이는 동작(저장 등). 버튼 줄에 그대로 끼워 넣는다. */
+  actions?: ReactNode;
+  /** 복사·다운로드 뒤에 놓이는 동작(삭제 등). */
+  extraActions?: ReactNode;
+  /** 메타 줄 끝에 덧붙이는 정보(저장한 시각 등). */
+  meta?: ReactNode;
+};
+
+export function ResultCard({ doc, actions, extraActions, meta }: ResultCardProps) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -72,8 +82,10 @@ export function ResultCard({ doc }: { doc: ConvertedDoc }) {
             </a>
           </span>
           <span>{doc.words.toLocaleString("ko-KR")}단어</span>
+          {meta}
         </div>
-        <div className="flex flex-wrap gap-2 pt-1">
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          {actions}
           <Button variant="outline" size="sm" onClick={copy}>
             {copied ? <CheckIcon data-icon="inline-start" /> : <CopyIcon data-icon="inline-start" />}
             {copied ? "복사했습니다" : "복사하기"}
@@ -82,6 +94,7 @@ export function ResultCard({ doc }: { doc: ConvertedDoc }) {
             <DownloadIcon data-icon="inline-start" />
             .md 다운로드
           </Button>
+          {extraActions}
         </div>
       </CardHeader>
       <CardContent className="py-5">

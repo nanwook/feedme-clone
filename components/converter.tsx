@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { LlmPanel } from "@/components/llm-panel";
 import { ResultCard } from "@/components/result-card";
+import { SaveButton } from "@/components/save-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -61,7 +62,7 @@ type State =
   | { status: "result"; doc: ConvertedDoc; id: number }
   | { status: "error"; kind: keyof typeof ERRORS; url: string };
 
-export function Converter() {
+export function Converter({ signedIn = false }: { signedIn?: boolean }) {
   const [value, setValue] = useState("");
   const [invalid, setInvalid] = useState(false);
   const [state, setState] = useState<State>({ status: "idle" });
@@ -289,7 +290,10 @@ export function Converter() {
 
         {state.status === "result" && (
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
-            <ResultCard doc={state.doc} />
+            <ResultCard
+              doc={state.doc}
+              actions={<SaveButton key={state.id} doc={state.doc} signedIn={signedIn} />}
+            />
             <div className="order-first lg:order-none">
               <LlmPanel key={state.id} doc={state.doc} />
             </div>
