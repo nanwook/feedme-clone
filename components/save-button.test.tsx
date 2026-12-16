@@ -127,6 +127,26 @@ describe("저장 실패 (인수 기준 11)", () => {
   });
 });
 
+describe("저장 직후에 늦게 도착한 조회 결과", () => {
+  test("방금 저장한 글에 '이미 저장한 글입니다' 안내가 뜨지 않는다", async () => {
+    let lateLookup!: (value: { data: unknown; error: null }) => void;
+    const lookup = new Promise<{ data: unknown; error: null }>((resolve) => {
+      lateLookup = resolve;
+    });
+    useClient({ select: lookup, upsert: ok });
+    render(<SaveButton doc={doc} signedIn />);
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await screen.findByRole("button", { name: "저장됨" });
+
+    // 저장이 끝난 뒤에야 조회가 돌아오고, 방금 저장한 행을 찾는다.
+    lateLookup({ data: { id: "abc" }, error: null });
+    await waitFor(() => expect(screen.getByRole("button", { name: "저장됨" })).toBeDisabled());
+
+    expect(screen.queryByText(/이미 저장한 글입니다/)).not.toBeInTheDocument();
+  });
+});
+
 describe("변환 결과가 바뀔 때", () => {
   test("새 변환 결과에서는 저장됨 표시가 남지 않는다", async () => {
     useClient({ select: ok, upsert: ok });

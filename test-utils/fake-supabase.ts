@@ -10,7 +10,7 @@ type Op = "select" | "upsert" | "delete";
  * 어떤 작업(select·upsert·delete)으로 시작했는지에 따라 미리 정해 둔 결과를 돌려주고,
  * 메서드 호출 인자를 `calls`에 기록한다.
  */
-export function fakeSupabase(results: Partial<Record<Op, FakeResult>>) {
+export function fakeSupabase(results: Partial<Record<Op, FakeResult | Promise<FakeResult>>>) {
   const calls: Record<string, unknown[][]> = {};
   const record = (name: string, args: unknown[]) => {
     (calls[name] ??= []).push(args);
@@ -21,7 +21,8 @@ export function fakeSupabase(results: Partial<Record<Op, FakeResult>>) {
     const start = (next: Op) => {
       op ??= next;
     };
-    const result = () => results[op ?? "select"] ?? { data: null, error: null };
+    const result = (): FakeResult | Promise<FakeResult> =>
+      results[op ?? "select"] ?? { data: null, error: null };
     const builder: Record<string, unknown> = {
       select: (...a: unknown[]) => (record("select", a), start("select"), builder),
       eq: (...a: unknown[]) => (record("eq", a), builder),
