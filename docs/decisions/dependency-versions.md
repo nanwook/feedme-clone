@@ -6,6 +6,7 @@
 - 그 밖의 의존성은 caret 범위로 두고 `bun update`로 갱신합니다. 메이저를 넘는 상향은 개별로 판단합니다.
 - `typescript`는 6.0.x를 상한으로 유지합니다. 7.x로 올리지 않습니다.
 - `@types/node`는 `create-next-app` 템플릿 기본값이 아니라 이 프로젝트를 실제로 실행하는 Node의 메이저에 맞춥니다. 현재는 `^26`입니다.
+- 배포(Vercel)의 Node는 `package.json`의 `engines.node`를 `24.x`로 고정합니다. 로컬 개발은 더 높은 Node(26)를 써도 됩니다.
 
 ## Boundaries
 
@@ -20,9 +21,12 @@
 
 `next`와 React를 정확한 버전으로 고정하는 이유는 강의용 템플릿이어서입니다. 수강생이 각자 설치한 시점에 따라 다른 버전을 받으면 화면과 오류 메시지가 달라집니다. `next`의 peer는 `react ^18.2.0 || ^19.0.0`으로 넓어서 고정하지 않으면 범위 안에서 흔들립니다.
 
+`jsdom@31`은 내부에서 ES 모듈을 `require()`하므로 Node `^22.22.2 || ^24.15.0 || >=26`이 필요합니다. `engines`가 없으면 Vercel 프로젝트 설정의 낮은 Node 버전이 쓰여, `/api/convert` 함수가 `ERR_REQUIRE_ESM`으로 시작하자마자 죽고 모든 변환이 빈 본문 500(화면에는 "페이지를 가져오지 못했습니다")이 됩니다.
+
 ## Reconsider when
 
 - `typescript-eslint`가 TS 7 이상을 지원하는 정식 버전을 내면 `typescript` 상한을 다시 봅니다. 추적 이슈는 typescript-eslint#10940입니다.
+- Vercel이 Node 26 이상을 지원하면 `engines.node`를 올릴지 봅니다.
 - 이 저장소가 돌아가는 Node 메이저가 바뀌면 `@types/node`도 함께 옮깁니다.
 
 ## Still-rejected alternatives
