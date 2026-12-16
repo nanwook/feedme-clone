@@ -1,0 +1,13 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "feedme-clone",
+
+  // Only declare what this repository manages on the hosted project.
+  // `supabase config push` leaves undeclared properties unchanged.
+  "auth": {
+    "email": {
+      // Email confirmation is off so sign-up signs the user in immediately.
+      "enable_confirmations": false,
+    },
+  },
+}
