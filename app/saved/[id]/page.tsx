@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { SavedArticleView } from "@/components/saved-article-view";
@@ -9,6 +10,15 @@ import {
   type SavedArticleRow,
 } from "@/lib/saved-articles";
 import { createClient } from "@/lib/supabase/server";
+
+export async function generateMetadata({ params }: PageProps<"/saved/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  if (!isUuid(id)) return { title: "저장한 글" };
+
+  const supabase = await createClient();
+  const { data } = await supabase.from("saved_articles").select("title").eq("id", id).maybeSingle();
+  return { title: data?.title ?? "저장한 글" };
+}
 
 export default async function SavedArticlePage({ params }: PageProps<"/saved/[id]">) {
   const { id } = await params;

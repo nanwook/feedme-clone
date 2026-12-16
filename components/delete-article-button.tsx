@@ -45,7 +45,7 @@ export function DeleteArticleButton({ article, onDeleted, variant = "text" }: Pr
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
       {variant === "icon" ? (
         <AlertDialogTrigger
           render={

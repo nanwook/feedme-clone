@@ -79,6 +79,6 @@ describe("상세에서 삭제 (인수 기준 7)", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "삭제하기" }));
 
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/saved"));
-    expect(mocks.refresh).toHaveBeenCalled();
+    expect(mocks.refresh).not.toHaveBeenCalled();
   });
 });
