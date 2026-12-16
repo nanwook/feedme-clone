@@ -1,5 +1,5 @@
 // 로그인해야 접근할 수 있는 경로. 이 목록 밖의 경로는 공개다.
-export const PROTECTED_PATHS = ["/settings"];
+export const PROTECTED_PATHS = ["/settings", "/saved"];
 
 // 로그인·가입 뒤에 보내는 기본 목적지.
 export const DEFAULT_AFTER_AUTH_PATH = "/";
