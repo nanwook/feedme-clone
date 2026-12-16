@@ -49,6 +49,21 @@ describe("POST /api/convert", () => {
     expect(fetchPage).toHaveBeenCalledWith("https://a.example/x");
   });
 
+  test("리다이렉트된 페이지는 최종 주소 기준으로 추출하고, 화면에는 입력한 주소를 돌려준다", async () => {
+    fetchPage.mockResolvedValue({ html: "<p>x</p>", finalUrl: "https://b.example/p/1" });
+    extractPage.mockResolvedValue({
+      url: "https://b.example/p/1",
+      title: "제목",
+      author: null,
+      site: "b.example",
+      words: 1,
+      markdown: "본문",
+    });
+    const res = await call({ url: "http://a.example/post" });
+    expect(extractPage).toHaveBeenCalledWith("<p>x</p>", "https://b.example/p/1");
+    expect((await res.json()).doc.url).toBe("http://a.example/post");
+  });
+
   test("웹 주소가 아니면 가져오지 않고 invalid로 답한다 (인수 조건 2)", async () => {
     for (const body of [{ url: "ftp://a.example" }, { url: 3 }, {}, "not json"]) {
       const res = await call(body);

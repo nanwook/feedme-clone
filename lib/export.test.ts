@@ -51,6 +51,11 @@ describe("exportFileName (인수 조건 13)", () => {
     expect(name).toBe(`${"가".repeat(80)}.md`);
   });
 
+  test("이모지 같은 서로게이트 쌍을 80자 경계에서 깨뜨리지 않는다", () => {
+    const name = exportFileName(`${"가".repeat(79)}😀뒤`);
+    expect(name).toBe(`${"가".repeat(79)}😀.md`);
+  });
+
   test("남는 글자가 없으면 기본 이름을 쓴다", () => {
     expect(exportFileName('/:*?"')).toBe("markdown.md");
   });

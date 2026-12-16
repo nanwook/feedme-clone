@@ -51,7 +51,7 @@ export function LlmPanel({ doc }: { doc: ConvertedDoc }) {
     }
 
     // 클릭 직후에 복사와 탭 열기를 함께 시작해야 브라우저가 팝업을 막지 않는다.
-    const copied = navigator.clipboard.writeText(text);
+    const copied = Promise.resolve().then(() => navigator.clipboard.writeText(text));
     window.open(launch.url, "_blank", "noopener,noreferrer");
     copied.then(
       () =>
