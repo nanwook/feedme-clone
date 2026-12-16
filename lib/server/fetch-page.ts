@@ -146,8 +146,10 @@ function requestOnce(
         method: "GET",
         lookup: guardedLookup(isBlocked) as never,
         headers: {
+          // 식별 가능한 봇 UA는 WAF에 403으로 막히는 일이 잦아 일반 브라우저 형태를 쓴다.
           "user-agent":
-            "Mozilla/5.0 (compatible; feedme-clone/0.1; +markdown-converter)",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+          "accept-language": "ko-KR,ko;q=0.9,en;q=0.8",
           accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
           "accept-encoding": "gzip, deflate, br",
         },
