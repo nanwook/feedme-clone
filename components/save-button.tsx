@@ -94,7 +94,8 @@ function SignedInSave({ doc }: { doc: ConvertedDoc }) {
         )}
         {label}
       </Button>
-      {alreadySaved && !failed && (
+      {/* 처음 저장한 직후(created)에는 늦게 도착한 조회 결과가 이 안내를 띄우지 못하게 한다. */}
+      {alreadySaved && !failed && phase !== "created" && (
         <p className="order-last basis-full text-[13px] text-muted-foreground">
           {phase === "updated"
             ? "저장한 글의 내용과 저장 시각을 새 변환 결과로 바꿨습니다."
