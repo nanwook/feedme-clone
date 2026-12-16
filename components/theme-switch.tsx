@@ -21,7 +21,8 @@ export function ThemeSwitch() {
         className="cursor-pointer gap-2 text-muted-foreground"
       >
         <MoonIcon className="size-4" aria-hidden />
-        다크 모드
+        {/* 좁은 화면에서는 헤더 링크가 늘어도 줄바꿈되지 않도록 글자를 숨기고 아이콘만 남긴다. */}
+        <span className="sr-only sm:not-sr-only">다크 모드</span>
       </FieldLabel>
       <Switch
         id="theme-switch"
