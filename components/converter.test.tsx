@@ -161,6 +161,14 @@ describe("변환 (인수 조건 4–9)", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  test("변환 결과 영역 전체를 live 영역으로 두지 않고 상태 문구만 알린다", async () => {
+    fetchMock.mockImplementation(() => respond({ ok: true, doc }));
+    render(<Converter />);
+    await convertSuccessfully();
+    expect(screen.getByRole("status")).toHaveTextContent("변환을 마쳤습니다");
+    expect(screen.getByRole("region", { name: "변환 결과" })).not.toHaveAttribute("aria-live");
+  });
+
   test("네트워크 예외도 가져오기 실패 안내로 보인다", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
     render(<Converter />);
@@ -247,6 +255,13 @@ describe("프롬프트와 LLM에서 열기 (인수 조건 15–19)", () => {
     expect(parsed.origin + parsed.pathname).toBe("https://chatgpt.com/");
     expect(parsed.searchParams.get("q")).toMatch(/^요약해줘\n\n# 글쓰기 노트\n\n저자: 김서연\n원문: /);
     expect(writeText).not.toHaveBeenCalled();
+  });
+
+  test("클립보드를 쓸 수 없는 환경에서도 새 탭은 열고 실패를 알린다", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    await ready("가나다라마바사 ".repeat(3000));
+    fireEvent.click(screen.getByRole("button", { name: "Claude로 열기" }));
+    expect(openMock).toHaveBeenCalledWith("https://claude.ai/new", "_blank", expect.any(String));
   });
 
   test("Claude로 열기는 claude.ai/new를 연다", async () => {

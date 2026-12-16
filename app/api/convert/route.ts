@@ -23,9 +23,10 @@ export async function POST(request: Request) {
 
   try {
     const page = await fetchPage(target);
-    const doc = await extractPage(page.html, target);
+    // 상대 링크는 리다이렉트된 최종 주소 기준으로 풀고, 화면에는 사용자가 입력한 주소를 보인다.
+    const doc = await extractPage(page.html, page.finalUrl);
     if (!doc) return respond({ ok: false, error: "empty" }, 422);
-    return respond({ ok: true, doc }, 200);
+    return respond({ ok: true, doc: { ...doc, url: target } }, 200);
   } catch {
     return respond({ ok: false, error: "fetch" }, 502);
   }

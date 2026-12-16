@@ -18,11 +18,11 @@ export function buildExportText(doc: ConvertedDoc): string {
 }
 
 export function exportFileName(title: string): string {
-  const cleaned = title
+  const stripped = title
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "")
-    .trim()
-    .slice(0, 80)
-    .replace(/[.\s]+$/, "");
+    .trim();
+  // UTF-16 단위로 자르면 이모지 같은 서로게이트 쌍이 깨지므로 코드 포인트 단위로 자른다.
+  const cleaned = Array.from(stripped).slice(0, 80).join("").replace(/[.\s]+$/, "");
   return `${cleaned || "markdown"}.md`;
 }
 

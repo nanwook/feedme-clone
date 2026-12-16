@@ -39,6 +39,9 @@ for (const [net, prefix] of [
 blocked.addAddress("::", "ipv6");
 blocked.addAddress("::1", "ipv6");
 for (const [net, prefix] of [
+  ["::", 96], // IPv4 호환 주소
+  ["64:ff9b::", 96], // NAT64
+  ["2002::", 16], // 6to4
   ["fc00::", 7],
   ["fe80::", 10],
   ["ff00::", 8],

@@ -124,6 +124,15 @@ export function Converter() {
     void convert(url);
   }
 
+  const status = {
+    message:
+      state.status === "loading"
+        ? "변환 중입니다"
+        : state.status === "result"
+          ? "변환을 마쳤습니다"
+          : "", // 오류는 Alert(role="alert")가 직접 알린다.
+  };
+
   const showClear = value !== "" || state.status !== "idle";
 
   return (
@@ -197,7 +206,10 @@ export function Converter() {
         </CardContent>
       </Card>
 
-      <section aria-live="polite" aria-label="변환 결과">
+      <p role="status" className="sr-only">
+        {status.message}
+      </p>
+      <section aria-label="변환 결과">
         {state.status === "idle" && (
           <Empty className="border">
             <EmptyHeader>
