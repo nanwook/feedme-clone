@@ -3,7 +3,7 @@ import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/components/theme-provider";
-import { ThemeSwitch } from "@/components/theme-switch";
+import { SiteHeader } from "@/components/site-header";
 import { Toaster } from "@/components/ui/sonner";
 
 const inter = Inter({subsets:['latin'],variable:'--font-sans'});
@@ -39,18 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           disableTransitionOnChange
         >
           <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6">
-            <header className="flex items-center justify-between py-1">
-              <div className="flex items-center gap-2 text-base font-semibold">
-                <span
-                  aria-hidden
-                  className="grid size-6.5 place-items-center rounded-md bg-primary font-mono text-xs text-primary-foreground"
-                >
-                  md
-                </span>
-                feedme
-              </div>
-              <ThemeSwitch />
-            </header>
+            <SiteHeader />
             {children}
           </div>
           <Toaster position="bottom-center" />
