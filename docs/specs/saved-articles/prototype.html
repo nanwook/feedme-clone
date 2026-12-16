@@ -1,0 +1,743 @@
+<!--
+  prototype shell: the review chrome every prototype starts from.
+
+  Keep this comment in the prototype you grow from here: it is the contract,
+  and later turns work from that file rather than from this one.
+
+  Contract (extend product screens; keep the review shell):
+  - Product:  .sh-stage contains only end-user product UI. Keep review notes,
+               rationale, instructions, and approval controls in conversation.
+  - Screens:  <section data-screen="slug" data-title="Label"> inside .sh-stage.
+               The selector, arrow keys, and #hash routing build themselves.
+               Use one option per product destination or distinct surface,
+               named by its product role. Keep baselines, variants, comparison
+               labels, steps, indexes, and progress out of names and states.
+               Links may use href="#slug".
+  - States:   "Default" is automatic. A screen declares only representative
+               presets in data-states="Empty,Error". Use natural, screen-specific
+               names. Reserve presets for important multi-step results, forced
+               data or errors, or materially different structure; keep one-click
+               and transient states as interactions. Use data-when="Empty" on
+               preset-only elements. Call prototypeShell.setState("Name") on
+               entry and setState("Default") on exit, including when repeated
+               actions cross a preset condition.
+  - Viewport: "vp (m)" cycles full / 390 / 768. The 390 preset is a
+               fixed-height, internally scrolling phone frame. Start a
+               mobile-first prototype by adding class="sh-vp-390" to <body>
+               (or a bootstrap classList.add before the chrome script runs).
+  - Pinning:  keep in-frame bars (tab bars, CTAs) inside the phone with
+               position: sticky; position: fixed pins to the browser window.
+  - Tokens:   replace the project-tokens block with project tokens copied
+               verbatim. Map differing names to --background, --foreground, and
+               --font afterwards; replace network fonts with a system stack and
+               note that substitution. Without a design system, keep this
+               palette as the finished style. When the project ships dark
+               tokens, copy them under .sh-theme-dark, which the shell sets
+               on both the root element and body, so :root.sh-theme-dark and
+               body.sh-theme-dark work too. A .dark class or a
+               prefers-color-scheme media query copied verbatim would follow
+               the reviewer's system instead of the toggle.
+  - Theme:    the light / dark switch (t) changes the product surface only.
+               It appears only when a .sh-theme-dark rule declares dark tokens,
+               so a prototype without them carries no theme control. Prototypes
+               always load light; the review bar keeps its own dark styling in
+               both themes so it still reads as chrome.
+  - Placeholders: .wf-pic stands in for pictures the prototype has no real
+               files for. Use real text everywhere text belongs.
+
+  - Chrome:   Keep exactly the screen selector, selected-screen state selector,
+               viewport cycle, and theme toggle.
+
+  Self-contained by design: no build, no framework, no network.
+-->
+<meta charset="utf-8">
+<title>Prototype</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* ── project tokens: copied from app/globals.css (font: Inter -> system stack) ── */
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+    --radius: 0.625rem;
+    --font: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .sh-theme-dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+  }
+
+  /* ── review chrome (sh-*): keep; extend product styles elsewhere ── */
+  * { box-sizing: border-box }
+  body {
+    margin: 0; padding: 0 0 40px;
+    background: var(--background, #f6f6f6); color: var(--foreground, #3a3a3a);
+    font-family: var(--font, system-ui, sans-serif);
+  }
+  .sh-bar {
+    position: sticky; top: 0; z-index: 999;
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 8px 12px; background: #191a1c; color: #d7d7d7;
+    font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .sh-bar b, .sh-control-label { color: #8a8f98; font-weight: 500 }
+  .sh-control { display: inline-flex; gap: 5px; align-items: center }
+  .sh-bar button {
+    border: 1px solid #3a3d42; background: none; color: inherit;
+    font: inherit; padding: 2px 9px; border-radius: 99px; cursor: pointer;
+  }
+  .sh-bar select {
+    width: 170px; border: 1px solid #3a3d42; background: #232428; color: inherit;
+    font: inherit; padding: 3px 28px 3px 9px; border-radius: 7px; cursor: pointer;
+    color-scheme: dark;
+  }
+  #sh-screen { width: 190px }
+  .sh-bar button.on { background: #d7d7d7; color: #191a1c; border-color: #d7d7d7 }
+  .sh-theme { display: inline-flex; border: 1px solid #3a3d42; border-radius: 99px; overflow: hidden }
+  .sh-theme button { border: 0; border-radius: 0; padding: 2px 10px }
+  .sh-spacer { flex: 1 }
+  .sh-stage { max-width: 960px; margin: 0 auto; padding: 12px 16px 0 }
+  [hidden] { display: none !important }
+
+  /* viewport presets */
+  .sh-vp-390 .sh-stage {
+    max-width: 390px; background: var(--background, #f6f6f6);
+    border: 10px solid #191a1c; border-radius: 28px;
+    padding: 16px 12px; height: min(844px, calc(100dvh - 52px));
+    overflow-y: auto; margin-top: 12px;
+  }
+  .sh-vp-768 .sh-stage {
+    max-width: 768px; border: 1px solid #c4c4c4; border-radius: 12px;
+    padding: 16px; margin-top: 12px;
+  }
+
+  /* placeholders */
+  .wf-pic  { border-radius: 4px; background:
+             repeating-linear-gradient(45deg, #e9e9e9, #e9e9e9 6px, #f2f2f2 6px, #f2f2f2 12px) }
+  .sh-theme-dark .wf-pic { background: repeating-linear-gradient(45deg,
+             color-mix(in srgb, var(--foreground) 16%, transparent) 0 6px,
+             color-mix(in srgb, var(--foreground) 8%, transparent) 6px 12px) }
+
+  /* ── product styles (shadcn/ui look, hand-written) ── */
+  .sh-stage { font-size: 14px; line-height: 1.5; color: var(--foreground) }
+  :where(.sh-stage button) { font: inherit; color: inherit }
+  :where(.sh-stage a) { color: inherit }
+  .app { display: flex; flex-direction: column; gap: 24px; padding: 8px 0 24px }
+  .hdr { display: flex; align-items: center; justify-content: space-between; padding: 4px 0 }
+  .logo { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; text-decoration: none }
+  .logo i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--primary); color: var(--primary-foreground); font: 12px var(--mono); font-style: normal }
+  .hdr-r { display: flex; gap: 4px; align-items: center }
+  h1 { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em }
+  .lead { margin: 4px 0 0; color: var(--muted-foreground) }
+  .muted { color: var(--muted-foreground) }
+  svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none }
+  svg.i.sm { width: 14px; height: 14px }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: calc(var(--radius) * .8); border: 1px solid transparent; background: var(--primary); color: var(--primary-foreground); font-weight: 500; font-size: 14px; cursor: pointer; text-decoration: none; white-space: nowrap }
+  .btn.sm { height: 32px; padding: 0 10px; font-size: 13px }
+  .btn.icon { width: 32px; height: 32px; padding: 0 }
+  .btn.outline { background: var(--background); border-color: var(--border); color: var(--foreground) }
+  .btn.ghost { background: transparent; color: var(--foreground) }
+  .btn.destructive { background: var(--destructive); color: #fff }
+  .btn.outline.danger { color: var(--destructive) }
+  .btn:hover { filter: brightness(.96) }
+  .btn:disabled { opacity: .6; cursor: default; filter: none }
+  .card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); min-width: 0 }
+  .card-pad { padding: 20px }
+  .card-h { padding: 20px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px }
+  .card-h h2 { margin: 0; font-size: 20px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted-foreground) }
+  .meta span, .meta a { display: inline-flex; align-items: center; gap: 4px }
+  .meta a { text-decoration: none }
+  .meta a:hover { text-decoration: underline }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; align-items: center }
+  .hint { font-size: 13px; color: var(--muted-foreground) }
+  .field { display: flex; flex-direction: column; gap: 8px }
+  .field label { font-weight: 500; font-size: 14px }
+  .row { display: flex; flex-direction: column; gap: 8px }
+  @media (min-width: 640px) { .app:not(.narrow) .row { flex-direction: row } }
+  .input { display: flex; align-items: center; gap: 8px; flex: 1; height: 36px; border: 1px solid var(--input); border-radius: calc(var(--radius) * .8); padding: 0 10px; background: transparent; min-width: 0 }
+  .input input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; color: inherit }
+  .input.full { width: 100% }
+  .grid2 { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr) }
+  @media (min-width: 900px) { .app:not(.narrow) .grid2 { grid-template-columns: minmax(0, 1fr) 300px; align-items: start } .app .side { order: 0 } }
+  .side { order: -1 }
+  @media (min-width: 900px) { .side { order: 0 } }
+  .panel { padding: 20px; display: flex; flex-direction: column; gap: 16px }
+  .panel h3 { margin: 0; font-size: 15px; font-weight: 600 }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px }
+  .chip { height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--background); cursor: pointer; font-size: 13px }
+  .chip[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary) }
+  .preview { max-height: 80px; overflow: hidden; border-radius: 6px; background: var(--muted); padding: 8px 10px; font: 12px/1.5 var(--mono); color: var(--muted-foreground); white-space: pre-wrap; overflow-wrap: anywhere }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+  .md { padding: 20px; overflow-wrap: anywhere }
+  .md h2 { font-size: 18px; margin: 24px 0 8px; line-height: 1.35 }
+  .md h2:first-child { margin-top: 0 }
+  .md p { margin: 0 0 12px; line-height: 1.75 }
+  .md ul { margin: 0 0 12px; padding-left: 20px; line-height: 1.75 }
+  .md code { font: 13px var(--mono); background: var(--muted); padding: 1px 5px; border-radius: 4px }
+  .md pre { background: var(--muted); padding: 12px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 var(--mono); margin: 0 0 12px }
+  .md pre code { background: none; padding: 0 }
+  .md blockquote { margin: 0 0 12px; padding: 2px 0 2px 14px; border-left: 3px solid var(--border); color: var(--muted-foreground) }
+  .alert { display: grid; grid-template-columns: 16px 1fr; gap: 2px 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card) }
+  .alert.bad { color: var(--destructive) }
+  .alert.bad .alert-d { color: color-mix(in srgb, var(--destructive) 80%, var(--foreground)) }
+  .alert svg { margin-top: 3px }
+  .alert-t { font-weight: 500 }
+  .alert-d { font-size: 13px; grid-column: 2 }
+  .alert .actions { grid-column: 2; padding-top: 8px }
+  .empty { border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); padding: 48px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px }
+  .empty .ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: var(--muted) }
+  .empty .ico svg { width: 20px; height: 20px }
+  .empty h3 { margin: 0; font-size: 16px; font-weight: 600 }
+  .empty p { margin: 4px 0 0; color: var(--muted-foreground); max-width: 380px }
+  .list { display: flex; flex-direction: column }
+  .item { display: flex; align-items: center; gap: 12px; padding: 16px 12px 16px 20px; border-top: 1px solid var(--border); cursor: pointer; text-align: left; width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0 }
+  .list > .item:first-child, .list > .item-wrap:first-child .item { border-top: 0 }
+  .item-wrap { display: flex; align-items: center; border-top: 1px solid var(--border) }
+  .item-wrap:first-child { border-top: 0 }
+  .item-wrap .item { border: 0; flex: 1; min-width: 0 }
+  .item-wrap:hover { background: var(--muted) }
+  .item-wrap .del { margin-right: 12px }
+  .item-t { font-weight: 500; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+  .item-m { font-size: 13px; color: var(--muted-foreground); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 2px 10px }
+  .item-b { flex: 1; min-width: 0 }
+  .sk { border-radius: 6px; background: var(--muted); animation: pulse 1.4s ease-in-out infinite }
+  @keyframes pulse { 50% { opacity: .5 } }
+  .back { display: inline-flex; align-items: center; gap: 4px; color: var(--muted-foreground); text-decoration: none; font-size: 13px; width: max-content }
+  .back:hover { color: var(--foreground) }
+  .hl { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+  .login { max-width: 380px; margin: 32px auto 0; width: 100% }
+  .login .card-pad { display: flex; flex-direction: column; gap: 16px }
+  .login h2 { margin: 0; font-size: 18px }
+  .login p { margin: 4px 0 0 }
+  .notfound { padding-top: 24px }
+
+  /* overlay + toasts: fixed in a normal viewport, sticky inside the phone frame */
+  .ov { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 16px }
+  .ov-in { background: var(--background); border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.8); padding: 20px; max-width: 420px; width: 100%; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.2) }
+  .ov-in h3 { margin: 0; font-size: 17px }
+  .ov-in p { margin: 0; color: var(--muted-foreground); overflow-wrap: anywhere }
+  .ov-in .foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap }
+  .ov-frame { display: contents }
+  .sh-vp-390 .ov { position: sticky; top: 16px; inset: auto; height: 0; padding: 0; background: none; display: block }
+  .sh-vp-390 .ov-frame { position: absolute; top: -16px; left: -12px; right: -12px; height: calc(min(844px, 100dvh - 52px) - 20px); background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 16px; border-radius: 18px }
+  .toasts { position: fixed; bottom: 20px; left: 0; right: 0; display: flex; justify-content: center; z-index: 90; pointer-events: none }
+  .sh-vp-390 .toasts { position: sticky; bottom: 12px; height: 0; display: block }
+  .sh-vp-390 .toasts .toast-slot { position: absolute; bottom: 0; left: 0; right: 0; display: flex; justify-content: center }
+  .toast { pointer-events: auto; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); padding: 12px 16px; box-shadow: 0 6px 20px rgba(0,0,0,.18); max-width: 360px; font-size: 13px }
+  .toast b { display: block; font-weight: 500; font-size: 14px }
+  .toast span { color: var(--muted-foreground) }
+  .toast a { text-decoration: underline; margin-left: 4px; cursor: pointer }
+</style>
+
+<header class="sh-bar">
+  <b>proto</b>
+  <label class="sh-control"><span class="sh-control-label">screen</span><select id="sh-screen"></select></label>
+  <span class="sh-spacer"></span>
+  <label class="sh-control"><span class="sh-control-label">state</span><select id="sh-state"></select></label>
+  <button id="sh-vp">vp: full (m)</button>
+  <div class="sh-theme" id="sh-theme" role="group" aria-label="theme (t)" hidden>
+    <button data-theme="light">light</button><button data-theme="dark">dark</button>
+  </div>
+</header>
+
+<main class="sh-stage">
+
+  <!-- 1. 변환 결과 -->
+  <section data-screen="convert" data-title="변환 결과" data-states="이미 저장한 주소,비로그인,저장 실패">
+    <div class="app" data-app>
+      <div data-hdr="in"></div>
+      <div>
+        <h1>웹 페이지를 Markdown으로 바꿔 LLM에 바로 넘기세요</h1>
+        <p class="lead">URL을 붙여넣으면 광고와 메뉴를 걷어 낸 본문만 Markdown으로 정리해 드립니다.</p>
+      </div>
+      <div class="card card-pad" data-component="Card">
+        <div class="field">
+          <label>페이지 URL</label>
+          <div class="row">
+            <div class="input" data-component="InputGroup"><svg class="i" viewBox="0 0 24 24" data-ic="link"></svg><input id="cv-url" value="https://velog.io/@dohyun/postgres-index" aria-label="페이지 URL"></div>
+            <button class="btn" data-component="Button">변환하기</button>
+          </div>
+          <span class="hint">공개된 웹 페이지만 변환할 수 있습니다. 로그인이 필요한 페이지는 본문이 비어 보일 수 있습니다.</span>
+        </div>
+      </div>
+
+      <div data-when="Default,비로그인,저장 실패" data-block="A">
+        <div class="grid2">
+          <div class="card" data-component="Card" style="overflow:hidden">
+            <div class="card-h">
+              <h2>Postgres 인덱스, 언제 쓰고 언제 쓰지 말아야 할까</h2>
+              <div class="meta"><span><svg class="i sm" viewBox="0 0 24 24" data-ic="user"></svg>김도현</span><span><svg class="i sm" viewBox="0 0 24 24" data-ic="globe"></svg><a href="#convert">velog.io</a></span><span>2,318단어</span></div>
+              <div class="actions">
+                <span data-when="Default,저장 실패"><button class="btn sm" data-act="save" data-doc="A" data-component="Button"></button></span>
+                <span data-when="비로그인" class="hint" style="display:inline-flex;gap:8px;align-items:center">로그인하면 저장할 수 있어요 <a class="btn sm outline" href="#login" data-component="Button">로그인</a></span>
+                <button class="btn sm outline" data-act="copy" data-component="Button"><svg class="i sm" viewBox="0 0 24 24" data-ic="copy"></svg><span>복사하기</span></button>
+                <button class="btn sm outline" data-act="download" data-doc="A" data-component="Button"><svg class="i sm" viewBox="0 0 24 24" data-ic="download"></svg>.md 다운로드</button>
+              </div>
+              <div class="alert bad" data-when="저장 실패" role="alert" data-component="Alert" style="margin-top:6px">
+                <svg class="i" viewBox="0 0 24 24" data-ic="alert"></svg>
+                <div class="alert-t">저장하지 못했습니다</div>
+                <div class="alert-d">연결이 불안정해 저장을 마치지 못했습니다. 변환 결과는 그대로 남아 있으니 다시 저장해 보세요.</div>
+              </div>
+            </div>
+            <div class="md" data-body="A"></div>
+          </div>
+          <div class="side" data-llm></div>
+        </div>
+      </div>
+
+      <div data-when="이미 저장한 주소" data-block="B">
+        <div class="grid2">
+          <div class="card" data-component="Card" style="overflow:hidden">
+            <div class="card-h">
+              <h2>프로덕션에서 N+1 쿼리를 잡아낸 과정: 슬로 쿼리 로그에서 배치 로더까지 이어진 2주간의 기록</h2>
+              <div class="meta"><span><svg class="i sm" viewBox="0 0 24 24" data-ic="user"></svg>이서준</span><span><svg class="i sm" viewBox="0 0 24 24" data-ic="globe"></svg><a href="#convert">engineering.example.kr</a></span><span>5,210단어</span></div>
+              <div class="actions">
+                <button class="btn sm" data-act="save" data-doc="B" data-component="Button"></button>
+                <button class="btn sm outline" data-act="copy" data-component="Button"><svg class="i sm" viewBox="0 0 24 24" data-ic="copy"></svg><span>복사하기</span></button>
+                <button class="btn sm outline" data-act="download" data-doc="B" data-component="Button"><svg class="i sm" viewBox="0 0 24 24" data-ic="download"></svg>.md 다운로드</button>
+              </div>
+              <span class="hint" data-hint-b>이미 저장한 글입니다. 다시 저장하면 내용과 저장 시각이 새 변환 결과로 바뀝니다.</span>
+            </div>
+            <div class="md" data-body="B"></div>
+          </div>
+          <div class="side" data-llm></div>
+        </div>
+      </div>
+    </div>
+    <div class="toasts"><div class="toast-slot" data-slot></div></div>
+  </section>
+
+  <!-- 2. 저장한 글 목록 -->
+  <section data-screen="saved-list" data-title="저장한 글 목록" data-states="빈 목록,불러오는 중,불러오기 실패">
+    <div class="app narrow">
+      <div data-hdr="in"></div>
+      <div class="hl">
+        <div>
+          <h1>저장한 글</h1>
+          <p class="lead" data-count></p>
+        </div>
+        <a class="btn sm outline" href="#convert" data-component="Button">새로 변환하기</a>
+      </div>
+      <div data-when="Default">
+        <div class="card" data-component="Card" style="overflow:hidden"><div class="list" data-list></div></div>
+      </div>
+      <div data-when="빈 목록">
+        <div class="empty" data-component="Empty">
+          <div class="ico"><svg class="i" viewBox="0 0 24 24" data-ic="bookmark"></svg></div>
+          <div><h3>아직 저장한 글이 없습니다</h3><p>변환한 글의 저장 버튼을 누르면 여기에 모입니다.</p></div>
+          <a class="btn sm outline" href="#convert" data-component="Button">변환하러 가기</a>
+        </div>
+      </div>
+      <div data-when="불러오는 중" aria-busy="true">
+        <div class="card" data-component="Skeleton" style="overflow:hidden">
+          <div style="padding:16px 20px;display:flex;flex-direction:column;gap:8px"><div class="sk" style="height:18px;width:70%"></div><div class="sk" style="height:13px;width:45%"></div></div>
+          <div style="padding:16px 20px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--border)"><div class="sk" style="height:18px;width:55%"></div><div class="sk" style="height:13px;width:40%"></div></div>
+          <div style="padding:16px 20px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--border)"><div class="sk" style="height:18px;width:80%"></div><div class="sk" style="height:13px;width:35%"></div></div>
+        </div>
+      </div>
+      <div data-when="불러오기 실패">
+        <div class="alert bad" role="alert" data-component="Alert">
+          <svg class="i" viewBox="0 0 24 24" data-ic="alert"></svg>
+          <div class="alert-t">저장한 글을 불러오지 못했습니다</div>
+          <div class="alert-d">연결이 불안정할 수 있습니다. 잠시 뒤 다시 시도해 주세요.</div>
+          <div class="actions"><button class="btn sm outline" data-act="retry-list" data-component="Button">다시 시도</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="toasts"><div class="toast-slot" data-slot></div></div>
+  </section>
+
+  <!-- 3. 저장한 글 상세 -->
+  <section data-screen="saved-detail" data-title="저장한 글 상세" data-states="찾을 수 없음">
+    <div class="app">
+      <div data-hdr="in"></div>
+      <div data-when="Default">
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <a class="back" href="#saved-list"><svg class="i sm" viewBox="0 0 24 24" data-ic="back"></svg>저장한 글</a>
+          <div class="grid2" data-detail></div>
+        </div>
+      </div>
+      <div data-when="찾을 수 없음">
+        <div class="empty notfound" data-component="Empty">
+          <div class="ico"><svg class="i" viewBox="0 0 24 24" data-ic="alert"></svg></div>
+          <div><h3>찾을 수 없는 글입니다</h3><p>삭제했거나 내 저장한 글이 아닌 주소입니다.</p></div>
+          <a class="btn sm outline" href="#saved-list" data-component="Button">저장한 글로 돌아가기</a>
+        </div>
+      </div>
+    </div>
+    <div class="toasts"><div class="toast-slot" data-slot></div></div>
+  </section>
+
+  <!-- 4. 로그인 -->
+  <section data-screen="login" data-title="로그인">
+    <div class="app narrow">
+      <div data-hdr="out"></div>
+      <div class="card login" data-component="Card">
+        <div class="card-pad">
+          <div><h2>로그인</h2><p class="muted">이메일과 비밀번호로 로그인하세요.</p></div>
+          <div class="field"><label>이메일</label><div class="input full"><input value="reader@example.com" aria-label="이메일"></div></div>
+          <div class="field"><label>비밀번호</label><div class="input full"><input type="password" value="password123" aria-label="비밀번호"></div></div>
+          <button class="btn" data-act="login" data-component="Button">로그인</button>
+          <span class="hint" style="text-align:center">계정이 없나요? <a href="#login" style="text-decoration:underline">가입하기</a></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="ov" id="dlg" hidden><div class="ov-frame"><div class="ov-in" role="alertdialog" aria-labelledby="dlg-t" data-component="AlertDialog">
+    <h3 id="dlg-t">이 글을 삭제할까요?</h3>
+    <p id="dlg-d"></p>
+    <div class="foot"><button class="btn outline" data-act="dlg-cancel" data-component="Button">취소</button><button class="btn destructive" data-act="dlg-ok" data-component="Button">삭제</button></div>
+  </div></div></div>
+</main>
+
+<script>
+  const stage = document.querySelector('.sh-stage');
+  const screens = [...stage.querySelectorAll('[data-screen]')];
+  const screenSelect = document.getElementById('sh-screen');
+  const stateSelect = document.getElementById('sh-state');
+  const vpBtn = document.getElementById('sh-vp');
+  const themeCtl = document.getElementById('sh-theme');
+  const themeBtns = [...themeCtl.querySelectorAll('button')];
+  let current = null;
+  let currentStates = [];
+
+  screens.forEach(s => {
+    const option = document.createElement('option');
+    option.textContent = s.dataset.title || s.dataset.screen;
+    option.value = s.dataset.screen;
+    screenSelect.append(option);
+  });
+  screenSelect.onchange = () => show(screenSelect.value);
+
+  function show(slug) {
+    current = screens.find(s => s.dataset.screen === slug) || screens[0];
+    screens.forEach(s => s.hidden = s !== current);
+    screenSelect.value = current.dataset.screen;
+    history.replaceState(null, '', '#' + current.dataset.screen);
+    buildStates();
+  }
+
+  function buildStates() {
+    const declared = (current.dataset.states || '').split(',').map(x => x.trim()).filter(Boolean);
+    currentStates = ['Default', ...declared.filter(name => name !== 'Default')];
+    stateSelect.innerHTML = '';
+    currentStates.forEach(name => {
+      const option = document.createElement('option');
+      option.textContent = name;
+      option.value = name;
+      stateSelect.append(option);
+    });
+    applyState('Default');
+  }
+
+  function applyState(name) {
+    const active = currentStates.includes(name) ? name : 'Default';
+    current.querySelectorAll('[data-when]').forEach(el => {
+      el.hidden = !el.dataset.when.split(',').map(x => x.trim()).includes(active);
+    });
+    stateSelect.value = active;
+  }
+  stateSelect.onchange = () => applyState(stateSelect.value);
+
+  window.prototypeShell = {
+    showScreen: show,
+    setState: applyState,
+    getScreen: () => current?.dataset.screen,
+    getState: () => stateSelect.value
+  };
+
+  const VPS = ['full', '390', '768'];
+  let vp = VPS.find(v => document.body.classList.contains('sh-vp-' + v)) || 'full';
+  function applyVp() {
+    VPS.forEach(v => document.body.classList.toggle('sh-vp-' + v, v === vp && v !== 'full'));
+    vpBtn.textContent = 'vp: ' + vp + ' (m)';
+    vpBtn.classList.toggle('on', vp !== 'full');
+  }
+  vpBtn.onclick = () => { vp = VPS[(VPS.indexOf(vp) + 1) % VPS.length]; applyVp(); };
+  applyVp();
+
+  const hasDark = [...document.styleSheets].some(sheet => {
+    try {
+      return [...sheet.cssRules].some(rule => (rule.selectorText || '')
+        .split(',').some(part => /\.sh-theme-dark$/.test(part.trim())));
+    } catch { return false }
+  });
+  let dark = false;
+  function applyTheme() {
+    document.documentElement.classList.toggle('sh-theme-dark', dark);
+    document.body.classList.toggle('sh-theme-dark', dark);
+    themeBtns.forEach(b => b.classList.toggle('on', (b.dataset.theme === 'dark') === dark));
+  }
+  themeCtl.hidden = !hasDark;
+  themeBtns.forEach(b => b.onclick = () => { dark = b.dataset.theme === 'dark'; applyTheme(); });
+  applyTheme();
+
+  addEventListener('keydown', e => {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    const i = screens.indexOf(current);
+    if (e.key === 'ArrowRight') show(screens[(i + 1) % screens.length].dataset.screen);
+    if (e.key === 'ArrowLeft') show(screens[(i - 1 + screens.length) % screens.length].dataset.screen);
+    if (e.key === 'm') vpBtn.click();
+    if (e.key === 't' && !themeCtl.hidden) { dark = !dark; applyTheme(); }
+  });
+
+  addEventListener('hashchange', () => show(location.hash.slice(1)));
+  show(location.hash.slice(1));
+</script>
+
+<script>
+  /* ── product behavior (dummy data only) ── */
+  const P = {
+    link: '<path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/>',
+    user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+    copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+    trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+    back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+    alert: '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
+    bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+    bookmarkCheck: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/><path d="m9 10 2 2 4-4"/>',
+    chev: '<path d="m9 18 6-6-6-6"/>'
+  };
+  const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24">${P[n]}</svg>`;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  document.querySelectorAll('svg[data-ic]').forEach(s => s.innerHTML = P[s.dataset.ic === 'link' ? 'link' : s.dataset.ic]);
+
+  const BODY_A = `<h2>인덱스는 읽기를 빠르게 하고 쓰기를 느리게 합니다</h2>
+<p>B-tree 인덱스는 정렬된 사본을 하나 더 유지하는 일입니다. 조회는 빨라지지만 <code>INSERT</code>와 <code>UPDATE</code>마다 그 사본도 함께 고쳐야 합니다.</p>
+<ul><li>조건절에 자주 쓰이고 선택도가 높은 컬럼에는 인덱스가 도움이 됩니다.</li><li>행 수가 수천 건 이하인 테이블은 순차 스캔이 더 빠를 때가 많습니다.</li><li>쓰기가 몰리는 테이블에는 인덱스를 늘릴수록 비용이 쌓입니다.</li></ul>
+<h2>먼저 EXPLAIN으로 확인하세요</h2>
+<pre><code>EXPLAIN (ANALYZE, BUFFERS)
+SELECT * FROM orders WHERE customer_id = 4821;</code></pre>
+<p>실행 계획에 <code>Seq Scan</code>이 보이고 걸린 시간이 길다면 후보가 됩니다. 반대로 인덱스를 만들었는데도 계획이 바뀌지 않는다면 통계가 오래됐는지 먼저 의심해 보세요.</p>
+<blockquote>인덱스를 추가하기 전에, 이 쿼리가 하루에 몇 번 실행되는지부터 세어 보세요.</blockquote>`;
+  const BODY_B = `<h2>증상: 목록 화면이 갑자기 느려졌습니다</h2>
+<p>주문 목록 API의 p95 응답 시간이 220ms에서 1.9초로 늘었습니다. 슬로 쿼리 로그에는 같은 모양의 쿼리가 수백 줄 반복되고 있었습니다.</p>
+<h2>원인: 행마다 연관 데이터를 따로 조회했습니다</h2>
+<p>주문 100건을 가져온 뒤 각 주문의 상품을 한 건씩 다시 조회하는 구조였습니다. 쿼리 수가 <code>1 + N</code>으로 늘어난 것입니다.</p>
+<ul><li>목록 한 번에 쿼리 101개</li><li>ORM의 지연 로딩이 반복문 안에서 호출됨</li></ul>
+<h2>해결: 배치 로더로 묶었습니다</h2>
+<p>주문 번호를 모아 한 번에 조회하도록 바꿔 쿼리를 2개로 줄였고, p95는 240ms로 돌아왔습니다.</p>`;
+  const BODY_G = t => `<h2>${esc(t)}</h2><p>저장해 둔 본문이 여기에 그대로 보입니다. 원문 페이지가 바뀌거나 사라져도 저장한 시점의 내용을 읽을 수 있습니다.</p><p>제목, 목록, 코드 블록, 인용 같은 구조는 변환 직후 화면과 같은 방식으로 보여 줍니다.</p>`;
+
+  const DOCS = {
+    A: { title: 'Postgres 인덱스, 언제 쓰고 언제 쓰지 말아야 할까', site: 'velog.io', author: '김도현', words: 2318, url: 'https://velog.io/@dohyun/postgres-index', body: BODY_A },
+    B: { title: '프로덕션에서 N+1 쿼리를 잡아낸 과정: 슬로 쿼리 로그에서 배치 로더까지 이어진 2주간의 기록', site: 'engineering.example.kr', author: '이서준', words: 5210, url: 'https://engineering.example.kr/n-plus-one', body: BODY_B }
+  };
+  let nextId = 7;
+  const items = [
+    { id: 1, title: 'Next.js 16에서 바뀐 캐싱 모델을 한 번에 정리하기', site: 'nextjs.org', author: 'Next.js 팀', words: 3420, saved: '오늘 오전 9:41', url: 'https://nextjs.org/blog/cache-model' },
+    { id: 2, ...DOCS.B, saved: '어제' },
+    { id: 3, title: 'Postgres Row Level Security 입문', site: 'supabase.com', author: null, words: 1860, saved: '12월 12일', url: 'https://supabase.com/docs/guides/rls' },
+    { id: 4, title: 'Markdown 문법 치트시트', site: 'developer.mozilla.org', author: null, words: 940, saved: '12월 9일', url: 'https://developer.mozilla.org/md' },
+    { id: 5, title: '작게 쪼갠 커밋이 코드 리뷰를 바꾸는 이유', site: 'martinfowler.com', author: '정하늘', words: 2705, saved: '11월 28일', url: 'https://martinfowler.com/small-commits' },
+    { id: 6, title: 'TypeScript 6.0 릴리스 노트', site: 'devblogs.microsoft.com', author: 'TypeScript 팀', words: 4388, saved: '11월 3일', url: 'https://devblogs.microsoft.com/ts6' }
+  ];
+  let selectedId = 1;
+  let pendingDelete = null;
+
+  const headerHtml = signedIn => `<header class="hdr"><a class="logo" href="#convert"><i>md</i>feedme</a><div class="hdr-r">${
+    signedIn
+      ? `<a class="btn sm ghost" href="#saved-list" data-component="Button">저장한 글</a><a class="btn sm ghost" href="#convert" data-component="Button">설정</a><button class="btn sm ghost" data-component="Button">로그아웃</button>`
+      : `<a class="btn sm ghost" href="#login" data-component="Button">로그인</a>`
+  }</div></header>`;
+
+  const llmHtml = title => `<div class="card panel" data-component="Card">
+    <div><h3>LLM에서 열기</h3><div class="hint" style="margin-top:4px">프롬프트를 고르면 본문 앞에 붙여서 보냅니다.</div></div>
+    <div class="field"><label>프롬프트 <span class="muted" style="font-weight:400">(선택)</span></label>
+      <div class="chips"><button class="chip" aria-pressed="false" data-chip="요약해줘">요약해줘</button><button class="chip" aria-pressed="false" data-chip="한국어로 번역해줘">한국어로 번역해줘</button><button class="chip" aria-pressed="false" data-chip="쉽게 설명해줘">쉽게 설명해줘</button><button class="chip" aria-pressed="false" data-chip="__custom">직접 입력</button></div>
+      <div class="input full" data-custom hidden><input placeholder="예: 핵심 주장 3가지와 반론을 정리해줘" aria-label="직접 입력한 프롬프트"></div>
+    </div>
+    <div class="preview" data-preview></div>
+    <div class="two"><button class="btn" data-act="llm" data-svc="ChatGPT" data-component="Button">ChatGPT로 열기</button><button class="btn" data-act="llm" data-svc="Claude" data-component="Button">Claude로 열기</button></div>
+  </div>`;
+  const previewText = (title, prompt) => (prompt ? prompt + '\n\n' : '') + `# ${title}\n\n저자 · 원문 주소\n\n본문 Markdown이 이어집니다…`;
+
+  function mountHeaders() {
+    document.querySelectorAll('[data-hdr]').forEach(el => { el.innerHTML = headerHtml(el.dataset.hdr === 'in'); });
+  }
+  function mountLlm() {
+    document.querySelectorAll('[data-llm]').forEach(el => {
+      const title = el.closest('[data-block]') ? DOCS[el.closest('[data-block]').dataset.block].title : '';
+      el.innerHTML = llmHtml(title);
+      el.querySelector('[data-preview]').textContent = previewText(title, '');
+    });
+    document.querySelectorAll('[data-body]').forEach(el => { el.innerHTML = DOCS[el.dataset.body].body; });
+  }
+
+  const sv = s => (s === '어제' || s === '방금 전') ? s + ' 저장' : s + '에 저장';
+  const has = url => items.some(i => i.url === url);
+  function syncSave() {
+    document.querySelectorAll('[data-act="save"]').forEach(b => {
+      const doc = DOCS[b.dataset.doc];
+      const saved = has(doc.url);
+      const hint = document.querySelector('[data-hint-b]');
+      if (b.dataset.doc === 'B') {
+        b.innerHTML = (b.dataset.justSaved ? ic('check', 'sm') + '갱신했습니다' : ic('bookmark', 'sm') + '다시 저장');
+        b.disabled = !!b.dataset.justSaved;
+        b.className = b.dataset.justSaved ? 'btn sm outline' : 'btn sm';
+        if (hint) hint.textContent = b.dataset.justSaved ? '저장한 글의 내용과 저장 시각을 새 변환 결과로 바꿨습니다.' : '이미 저장한 글입니다. 다시 저장하면 내용과 저장 시각이 새 변환 결과로 바뀝니다.';
+      } else {
+        b.innerHTML = saved ? ic('bookmarkCheck', 'sm') + '저장됨' : ic('bookmark', 'sm') + '저장';
+        b.disabled = saved;
+        b.className = saved ? 'btn sm outline' : 'btn sm';
+      }
+    });
+  }
+
+  function renderList() {
+    const list = document.querySelector('[data-list]');
+    list.innerHTML = items.map(i => `<div class="item-wrap" data-component="Card"><button class="item" data-open="${i.id}">
+      <div class="item-b"><div class="item-t">${esc(i.title)}</div>
+      <div class="item-m"><span>${esc(i.site)}</span>${i.author ? `<span>${esc(i.author)}</span>` : ''}<span>${i.words.toLocaleString('ko-KR')}단어</span><span>${sv(i.saved)}</span></div></div>
+      <span class="muted">${ic('chev')}</span></button>
+      <button class="btn icon ghost del" aria-label="삭제: ${esc(i.title)}" title="삭제" data-del="${i.id}" data-component="Button">${ic('trash')}</button></div>`).join('');
+    document.querySelector('[data-count]').textContent = `저장한 글 ${items.length}개`;
+  }
+
+  function renderDetail() {
+    const i = items.find(x => x.id === selectedId);
+    const host = document.querySelector('[data-detail]');
+    if (!i) return;
+    host.innerHTML = `<div class="card" data-component="Card" style="overflow:hidden"><div class="card-h"><h2>${esc(i.title)}</h2>
+      <div class="meta">${i.author ? `<span>${ic('user', 'sm')}${esc(i.author)}</span>` : ''}<span>${ic('globe', 'sm')}<a href="#saved-detail">${esc(i.site)}</a></span><span>${i.words.toLocaleString('ko-KR')}단어</span><span>${sv(i.saved)}</span></div>
+      <div class="actions"><button class="btn sm outline" data-act="copy" data-component="Button">${ic('copy', 'sm')}<span>복사하기</span></button><button class="btn sm outline" data-act="download" data-id="${i.id}" data-component="Button">${ic('download', 'sm')}.md 다운로드</button><button class="btn sm outline danger" data-del="${i.id}" data-from="detail" data-component="Button">${ic('trash', 'sm')}삭제</button></div></div>
+      <div class="md">${i.body || (i.id === 2 ? BODY_B : BODY_G(i.title))}</div></div><div class="side">${llmHtml(i.title)}</div>`;
+    host.querySelector('[data-preview]').textContent = previewText(i.title, '');
+  }
+
+  function toast(title, desc, link) {
+    document.querySelectorAll('.toast-slot').forEach(s => s.innerHTML = '');
+    const slot = current.querySelector('[data-slot]');
+    if (!slot) return;
+    slot.innerHTML = `<div class="toast" role="status" data-component="Sonner"><b>${esc(title)}</b>${desc ? `<span>${esc(desc)}</span>` : ''}${link ? `<a data-go="${link.to}">${esc(link.label)}</a>` : ''}</div>`;
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => { slot.innerHTML = ''; }, 3600);
+  }
+
+  function go(slug) { prototypeShell.showScreen(slug); scrollTo(0, 0); }
+
+  function afterShow() {
+    const s = prototypeShell.getScreen();
+    if (s === 'convert') { syncSave(); }
+    if (s === 'saved-list') { renderList(); if (!items.length) prototypeShell.setState('빈 목록'); }
+    if (s === 'saved-detail') {
+      if (!items.find(x => x.id === selectedId)) selectedId = items[0]?.id;
+      if (selectedId == null) prototypeShell.setState('찾을 수 없음'); else renderDetail();
+    }
+  }
+  { const baseShow = prototypeShell.showScreen; prototypeShell.showScreen = slug => { baseShow(slug); afterShow(); }; }
+  screenSelect.addEventListener('change', afterShow);
+  addEventListener('hashchange', afterShow);
+  addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') afterShow(); });
+  stateSelect.addEventListener('change', () => { document.querySelectorAll('[data-act="save"]').forEach(b => delete b.dataset.justSaved); syncSave(); });
+
+  function openDialog(id, from) {
+    const i = items.find(x => x.id === id);
+    pendingDelete = { id, from };
+    document.getElementById('dlg-d').textContent = `「${i.title}」 글을 저장한 글 목록에서 지웁니다. 삭제하면 되돌릴 수 없고, 원문 페이지에는 영향이 없습니다.`;
+    document.getElementById('dlg').hidden = false;
+    document.querySelector('[data-act="dlg-cancel"]').focus();
+  }
+  const closeDialog = () => { document.getElementById('dlg').hidden = true; pendingDelete = null; };
+
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-act],[data-open],[data-del],[data-chip],[data-go]');
+    if (!t) return;
+    if (t.dataset.open) { selectedId = +t.dataset.open; go('saved-detail'); return; }
+    if (t.dataset.go) { go(t.dataset.go); return; }
+    if (t.dataset.del) { openDialog(+t.dataset.del, t.dataset.from || 'list'); return; }
+    if (t.dataset.chip) {
+      const panel = t.closest('.panel');
+      const on = t.getAttribute('aria-pressed') === 'true';
+      panel.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', 'false'));
+      if (!on) t.setAttribute('aria-pressed', 'true');
+      const custom = panel.querySelector('[data-custom]');
+      custom.hidden = !(t.dataset.chip === '__custom' && !on);
+      const prompt = on ? '' : (t.dataset.chip === '__custom' ? '' : t.dataset.chip);
+      const title = (panel.closest('.grid2').querySelector('h2') || {}).textContent || '';
+      panel.querySelector('[data-preview]').textContent = previewText(title, prompt);
+      return;
+    }
+    switch (t.dataset.act) {
+      case 'save': {
+        const key = t.dataset.doc, doc = DOCS[key];
+        const existing = items.find(i => i.url === doc.url);
+        if (key === 'B' && existing) {
+          items.splice(items.indexOf(existing), 1);
+          items.unshift({ ...existing, ...doc, saved: '방금 전' });
+          t.dataset.justSaved = '1';
+          if (prototypeShell.getState() === '저장 실패') prototypeShell.setState('Default');
+          syncSave();
+          toast('저장한 글을 갱신했습니다', '', { to: 'saved-list', label: '저장한 글 보기' });
+          break;
+        }
+        if (!existing) items.unshift({ id: nextId++, ...doc, saved: '방금 전' });
+        if (prototypeShell.getState() === '저장 실패') prototypeShell.setState('Default');
+        syncSave();
+        toast('저장했습니다', '', { to: 'saved-list', label: '저장한 글 보기' });
+        break;
+      }
+      case 'copy': {
+        const s = t.querySelector('span'); s.textContent = '복사했습니다';
+        setTimeout(() => s.textContent = '복사하기', 1800);
+        toast('Markdown을 클립보드에 복사했습니다'); break;
+      }
+      case 'download': toast('파일을 내려받았습니다', 'saved-article.md'); break;
+      case 'llm': toast(`${t.dataset.svc}를 새 탭에서 열었습니다`, '프롬프트와 본문이 입력창에 채워져 있습니다.'); break;
+      case 'retry-list': prototypeShell.setState('Default'); renderList(); break;
+      case 'login': go('saved-list'); break;
+      case 'dlg-cancel': closeDialog(); break;
+      case 'dlg-ok': {
+        const { id, from } = pendingDelete;
+        items.splice(items.findIndex(i => i.id === id), 1);
+        closeDialog();
+        if (from === 'detail') { go('saved-list'); } else { renderList(); }
+        if (!items.length) prototypeShell.setState('빈 목록');
+        toast('삭제했습니다');
+        break;
+      }
+    }
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('dlg').hidden) closeDialog(); });
+
+  mountHeaders(); mountLlm(); renderList();
+  // 화면이 처음 열릴 때 해시가 가리키는 화면에 맞춰 상태를 맞춘다.
+  show(location.hash.slice(1)); afterShow(); syncSave();
+</script>
