@@ -38,7 +38,6 @@ export function SavedArticleView({
               article={article}
               onDeleted={() => {
                 router.push("/saved");
-                router.refresh();
               }}
             />
           }
